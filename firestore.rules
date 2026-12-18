@@ -1,0 +1,81 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function owner(uid) { return signed() && request.auth.uid == uid; }
+    function account(uid) { return owner(uid) && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+    function adminRecord() { return get(/databases/$(database)/documents/administrators/$(request.auth.uid)).data; }
+    function staff(roles) {
+      return signed() && request.auth.token.email_verified == true &&
+        'aurenRole' in request.auth.token && request.auth.token.aurenRole in roles &&
+        adminRecord().active == true && adminRecord().role == request.auth.token.aurenRole;
+    }
+    function catalogStaff() { return staff(['Super Admin','Store Manager','Product Manager']); }
+    function orderStaff() { return staff(['Super Admin','Store Manager','Order Manager','Customer Support']); }
+    function bounded(max) { return request.query.limit != null && request.query.limit <= max; }
+    function timestamp() { return request.resource.data.updatedAt == request.time; }
+    function profile(uid) {
+      return account(uid) && request.resource.data.keys().hasOnly(['name','email','role','verified','createdAt','updatedAt']) &&
+        request.resource.data.name is string && request.resource.data.name.size() <= 100 &&
+        request.resource.data.email == request.auth.token.email && request.resource.data.role == 'customer' &&
+        request.resource.data.verified == request.auth.token.email_verified && timestamp();
+    }
+    function address() {
+      let detail = request.resource.data.details;
+      return request.resource.data.keys().hasOnly(['details','createdAt','updatedAt']) && detail is map &&
+        detail.keys().hasOnly(['name','line1','line2','city','region','postalCode','country','phone']) &&
+        detail.name is string && detail.name.size() > 0 && detail.name.size() <= 100 &&
+        detail.line1 is string && detail.line1.size() > 0 && detail.line1.size() <= 160 &&
+        (!('line2' in detail) || (detail.line2 is string && detail.line2.size() <= 160)) &&
+        detail.city is string && detail.city.size() > 0 && detail.city.size() <= 80 &&
+        detail.region is string && detail.region.size() <= 80 && detail.postalCode is string && detail.postalCode.size() <= 16 &&
+        detail.country in ['PK','US'] && detail.phone is string && detail.phone.matches('^[+0-9 ()-]{7,25}$') && timestamp();
+    }
+    match /publishedProducts/{productId} {
+      allow get: if resource.data.published == true;
+      allow list: if bounded(301) && resource.data.published == true;
+    }
+    match /categories/{key} { allow get: if true; allow list: if bounded(200); }
+    match /collections/{key} { allow get: if true; allow list: if bounded(200); }
+    match /scheduledDrops/{slug} { allow get: if true; }
+    match /publishedReviews/{key} { allow get: if true; allow list: if bounded(300); }
+    match /storeSettings/public { allow get: if true; }
+    match /siteContent/published { allow get: if true; }
+    match /administrators/{uid} { allow get: if owner(uid) && request.auth.token.email_verified == true && 'aurenRole' in request.auth.token; }
+    match /products/{key} {
+      allow get: if catalogStaff();
+      allow list: if catalogStaff() && bounded(30);
+    }
+    match /inventory/{key} { allow get: if catalogStaff(); }
+    match /notifications/{key} {
+      allow get: if orderStaff();
+      allow list: if orderStaff() && bounded(24);
+    }
+    match /orders/{key} {
+      allow get: if (signed() && resource.data.owner == request.auth.uid) || orderStaff();
+      allow list: if bounded(1000) && ((signed() && resource.data.owner == request.auth.uid) || orderStaff());
+    }
+    match /users/{uid} {
+      allow get: if account(uid);
+      allow create: if profile(uid) && request.resource.data.createdAt == request.time;
+      allow update: if profile(uid) && request.resource.data.createdAt == resource.data.createdAt;
+    }
+    match /carts/{uid} {
+      allow get: if account(uid);
+      allow create,update: if account(uid) && request.resource.data.keys().hasOnly(['items','updatedAt']) &&
+        request.resource.data.items is list && request.resource.data.items.size() <= 40 && timestamp();
+    }
+    match /wishlists/{uid} {
+      allow get: if account(uid);
+      allow create,update: if account(uid) && request.resource.data.keys().hasOnly(['items','updatedAt']) &&
+        request.resource.data.items is list && request.resource.data.items.size() <= 100 && timestamp();
+    }
+    match /addresses/{uid}/entries/{entry} {
+      allow get,delete: if account(uid);
+      allow list: if account(uid) && bounded(50);
+      allow create: if account(uid) && address() && request.resource.data.createdAt == request.time;
+      allow update: if account(uid) && address() && request.resource.data.createdAt == resource.data.createdAt;
+    }
+    match /{document=**} { allow read,write: if false; }
+  }
+}

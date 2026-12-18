@@ -1,0 +1,18 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function imageManager() {
+      return request.auth != null && request.auth.token.email_verified == true &&
+        'aurenRole' in request.auth.token && request.auth.token.aurenRole in ['Super Admin','Store Manager','Product Manager','Marketing Manager'] &&
+        firestore.get(/databases/(default)/documents/administrators/$(request.auth.uid)).data.active == true &&
+        firestore.get(/databases/(default)/documents/administrators/$(request.auth.uid)).data.role == request.auth.token.aurenRole;
+    }
+    match /catalog/{file} {
+      allow get: if imageManager();
+      allow create: if imageManager() && file.matches('^[0-9a-f-]{36}\\.(jpeg|png|webp)$') &&
+        request.resource.size > 0 && request.resource.size <= 8000000 &&
+        request.resource.contentType in ['image/jpeg','image/png','image/webp'];
+    }
+    match /{any=**} { allow read,write: if false; }
+  }
+}

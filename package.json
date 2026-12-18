@@ -1,0 +1,61 @@
+{
+  "name": "auren-wear",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || ^22.12.0 || 24.x"
+  },
+  "scripts": {
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
+    "build:vercel": "vite build --configLoader runner --mode demo",
+    "preview": "vite preview --configLoader runner",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "playwright test",
+    "functions:build": "tsc -p functions/tsconfig.json --noEmit false --rootDir . --outDir functions/lib",
+    "functions:typecheck": "tsc -p functions/tsconfig.json",
+    "test:email": "node --test functions/tests/order-email.test.mjs functions/tests/checkout-transaction.test.mjs",
+    "test:emulator": "node functions/tests/emulator.mjs"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/sortable": "10.0.0",
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/space-grotesk": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@hookform/resolvers": "5.9.2",
+    "@radix-ui/react-dropdown-menu": "2.3.0",
+    "@tanstack/react-query": "5.108.7",
+    "@tanstack/react-table": "8.21.3",
+    "firebase": "12.6.0",
+    "gsap": "3.15.1",
+    "lenis": "1.3.30",
+    "lucide-react": "0.544.0",
+    "motion": "12.43.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.93.0",
+    "react-is": "19.3.1",
+    "react-router-dom": "7.18.7",
+    "recharts": "3.8.0",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "5.2.0",
+    "eslint": "9.39.5",
+    "globals": "16.5.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "7.3.8"
+  }
+}
